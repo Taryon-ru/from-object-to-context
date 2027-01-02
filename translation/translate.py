@@ -334,13 +334,14 @@ def restore_markdown(
 
 
 def structural_signature(text: str) -> tuple:
-    """Extract Markdown structure for translation validation."""
+    """Extract Markdown structure without depending on prose line wrapping."""
     fences = []
     headings = []
     table_rows = []
 
     in_fence = False
     fence_char = ""
+    fence_length = 0
 
     for line in text.splitlines():
         match = FENCE_RE.match(line)
@@ -348,33 +349,30 @@ def structural_signature(text: str) -> tuple:
         if not in_fence and match:
             in_fence = True
             fence_char = match.group(1)[0]
+            fence_length = len(match.group(1))
 
-            fences.append(
-                (fence_char, len(match.group(1)))
-            )
-
+            fences.append((fence_char, fence_length))
             continue
 
         if in_fence:
             if (
                 match
                 and match.group(1)[0] == fence_char
+                and len(match.group(1)) >= fence_length
             ):
                 in_fence = False
 
             continue
 
-        headings.extend(
-            len(match.group(1))
-            for match in re.finditer(
-                r"^(#{1,6})\s",
-                line,
-            )
-        )
+        heading_match = re.match(r"^ {0,3}(#{1,6})\s", line)
 
-        table_rows.append(
-            line.count("|") if "|" in line else None
-        )
+        if heading_match:
+            headings.append(len(heading_match.group(1)))
+
+        # Track only actual pipe-containing rows.
+        # Ordinary prose line wrapping must not affect the signature.
+        if "|" in line:
+            table_rows.append(line.count("|"))
 
     inline = tuple(INLINE_RE.findall(text))
     html = tuple(HTML_RE.findall(text))
@@ -731,13 +729,30 @@ def main() -> int:
             protected,
         )
 
-        if (
-            structural_signature(source_text)
-            != structural_signature(restored)
-        ):
-            raise RuntimeError(
-                f"Markdown structure validation failed: {relative}"
-            )
+        source_signature = structural_signature(source_text)
+        translated_signature = structural_signature(restored)
+
+        if source_signature != translated_signature:
+        labels = (
+            "fenced code blocks",
+            "inline code",
+            "HTML elements",
+            "link destinations",
+            "heading levels",
+            "table rows",
+        )
+
+        differences = [
+            label
+            for label, source_part, translated_part
+            in zip(labels, source_signature, translated_signature)
+            if source_part != translated_part
+        ]
+
+        raise RuntimeError(
+            f"Markdown structure validation failed: {relative}. "
+            f"Differences: {', '.join(differences)}"
+        )
 
         destination.parent.mkdir(
             parents=True,
