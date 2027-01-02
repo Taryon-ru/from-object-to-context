@@ -1,0 +1,71 @@
+# Table of Contents
+
+- [Abstract](00-annotation.md)
+- [Prologue](01-prologue.md)
+
+- [Part I. Why Access Becomes Complex]()
+  - [Chapter 1. Why User → Role → Permission Stops Working](part-1/01.md)
+  - [Chapter 2. Access Is a Relationship](part-1/02.md)
+  - [Chapter 3. What Is Context](part-1/03.md)
+  - [Chapter 4. Why Context Cannot Be Reduced to a Single Scope](part-1/04.md)
+
+- [Part II. How Access Context Is Formed]()
+  - [Chapter 5. The Object as the Subject of Action](part-2/05.md)
+  - [Chapter 6. Facts Around the Object](part-2/06.md)
+  - [Chapter 7. Grounds for Access](part-2/07.md)
+  - [Chapter 8. Publication of an Object](part-2/08.md)
+  - [Chapter 9. Scope of a Relationship](part-2/09.md)
+
+- [Part III. From Facts to Effective Permission]()
+  - [Chapter 10. The Subject](part-3/10.md)
+  - [Chapter 11. Role and Permission](part-3/11.md)
+  - [Chapter 12. How Effective Permission Arises](part-3/12.md)
+  - [Chapter 13. Intersection of Rights](part-3/13.md)
+  - [Chapter 14. When a Single Relationship Is Not Enough](part-3/14.md)
+
+- [Part IV. How the Security Model Is Built]()
+  - [Chapter 15. Initial Facts and Derived Facts](part-4/15.md)
+  - [Chapter 16. Why the Model Must Be Built in Advance](part-4/16.md)
+  - [Chapter 17. Security Projections](part-4/17.md)
+  - [Chapter 18. Changing a Single Fact](part-4/18.md)
+  - [Chapter 19. Model Consistency](part-4/19.md)
+
+- [Part V. From Security Model to Data]()
+  - [Chapter 20. Checking Access to an Object](part-5/20.md)
+  - [Chapter 21. Why ALLOW Does Not Yet Mean Data Access](part-5/21.md)
+  - [Chapter 22. Row-Level Security](part-5/22.md)
+  - [Chapter 23. One Object — Different Physical Data](part-5/23.md)
+  - [Chapter 24. Cold Start](part-5/24.md)
+
+- [Part VI. The Complete Algorithm]()
+  - [Chapter 25. A Single Request from Start to Finish](part-6/25.md)
+  - [Chapter 26. What Happens When Relationships Change](part-6/26.md)
+  - [Chapter 27. Exactly Where the Decision Is Made](part-6/27.md)
+
+- [Part VII. Implementation Architecture]()
+  - [Chapter 28. Event as a Source of Change](part-7/28.md)
+  - [Chapter 29. The Projection Layer](part-7/29.md)
+  - [Chapter 30. PostgreSQL as Part of the Security Model](part-7/30.md)
+  - [Chapter 31. Reliability and Recovery](part-7/31.md)
+  - [Chapter 32. Replication of the Security Model](part-7/32.md)
+
+- [Part VIII. Where the Model Ends]()
+  - [Chapter 33. The Cost of a Complex Access Model](part-8/33.md)
+  - [Chapter 34. Where RLS Fits and Where It Does Not](part-8/34.md)
+  - [Chapter 35. Data Security Is More Than Just Authorization](part-8/35.md)
+  - [Chapter 36. Boundaries of the Model](part-8/36.md)
+
+- [Part IX. One Principle — Different Systems]()
+  - [Chapter 37. Enterprise Systems](part-9/37.md)
+  - [Chapter 38. PLM](part-9/38.md)
+  - [Chapter 39. RAG and Knowledge Search](part-9/39.md)
+  - [Chapter 40. SaaS](part-9/40.md)
+  - [Chapter 41. Inter-Service and B2B Access](part-9/41.md)
+
+- [Part X. From Object to Context]()
+  - [Chapter 42. The Object Determines Possible Relationships](part-10/42.md)
+  - [Chapter 43. Relationships Form the Context](part-10/43.md)
+  - [Chapter 44. Context Determines Access](part-10/44.md)
+  - [Chapter 45. Access Becomes Part of the Data Architecture](part-10/45.md)
+
+[Epilogue](99-epilogue.md)
