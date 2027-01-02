@@ -14,6 +14,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import json
+import os
+import urllib.error
+import urllib.request
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 TARGET = ROOT / "src-en"
@@ -26,6 +31,103 @@ INLINE_RE = re.compile(r"(`+)(.+?)\1")
 HTML_RE = re.compile(r"</?[A-Za-z][^>]*>|<!--.*?-->", re.DOTALL)
 LINK_DEST_RE = re.compile(r"(!?\[[^\]]*\]\()([^\s)]*(?:\([^)]*\)[^\s)]*)?)(\))")
 BARE_URL_RE = re.compile(r"https?://[^\s<>\])}]+")
+
+
+
+
+
+
+
+GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+
+
+def gemini_api_request(path: str, timeout: int = 30) -> dict:
+    """Send an authenticated request to Gemini API and return JSON."""
+    api_key = os.environ.get("GEMINI_API_KEY")
+
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is not configured")
+
+    request = urllib.request.Request(
+        url=f"{GEMINI_API_BASE_URL}/{path.lstrip('/')}",
+        headers={
+            "x-goog-api-key": api_key,
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    except urllib.error.HTTPError as error:
+        response_body = error.read().decode("utf-8", errors="replace")
+
+        try:
+            details = json.loads(response_body)
+        except json.JSONDecodeError:
+            details = {"raw_response": response_body}
+
+        raise RuntimeError(
+            "Gemini API diagnostic request failed: "
+            f"HTTP {error.code}\n"
+            f"{json.dumps(details, ensure_ascii=False, indent=2)}"
+        ) from error
+
+
+def diagnose_gemini_model(model: str) -> None:
+    """Verify model availability and generateContent support."""
+    print(f"Checking Gemini model: {model}")
+
+    response = gemini_api_request("models")
+
+    models = response.get("models", [])
+
+    available_models = {
+        item.get("name", "").removeprefix("models/"): item
+        for item in models
+    }
+
+    model_info = available_models.get(model)
+
+    if model_info is None:
+        print(f"Model {model!r} is not available for this API key.")
+
+        print("Available models supporting generateContent:")
+
+        for item in models:
+            methods = item.get("supportedGenerationMethods", [])
+
+            if "generateContent" in methods:
+                print(f"  - {item.get('name')}")
+
+        raise RuntimeError(
+            f"Gemini model {model!r} is not available "
+            "or does not appear in the models list."
+        )
+
+    methods = model_info.get("supportedGenerationMethods", [])
+
+    if "generateContent" not in methods:
+        raise RuntimeError(
+            f"Model {model!r} does not support generateContent. "
+            f"Supported methods: {methods}"
+        )
+
+    print(f"Model {model!r} is available.")
+    print("Supported methods:", ", ".join(methods))
+
+
+
+
+
+
+
+
+
+
+
 
 
 def digest(value: str) -> str:
