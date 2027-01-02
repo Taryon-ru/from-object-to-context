@@ -2,7 +2,7 @@ name: Deploy mdBook to Pages
 
 on:
   push:
-    branches: ["main"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
 
 jobs:
@@ -23,8 +23,32 @@ jobs:
       - name: Install mdBook
         run: cargo install mdbook --locked
 
-      - name: Build book
+      - name: Build Russian edition
         run: mdbook build
+
+      - name: Build English edition or placeholder
+        shell: bash
+        run: |
+          if [[ -f src-en/SUMMARY.md ]]; then
+            mkdir -p src-en/theme
+            cp -a src/theme/. src-en/theme/
+            MDBOOK_BOOK__SRC=src-en \
+            MDBOOK_BOOK__TITLE="From Object to Context" \
+            MDBOOK_BOOK__LANGUAGE=en \
+            MDBOOK_BOOK__DESCRIPTION="An engineering book about access-control architecture" \
+            MDBOOK_BUILD__BUILD_DIR=book-en \
+            MDBOOK_OUTPUT__HTML__EDIT_URL_TEMPLATE="https://github.com/Taryon-ru/from-object-to-context/edit/main/src-en/{path}" \
+              mdbook build
+            mkdir -p book/en
+            cp -a book-en/. book/en/
+          else
+            mkdir -p book/en
+            cat > book/en/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From Object to Context</title></head>
+          <body><main><h1>From Object to Context</h1><p>The English edition is being prepared. Please check back later.</p><p><a href="../">Читать русское издание</a></p></main></body></html>
+          HTML
+          fi
 
       - uses: actions/configure-pages@v5
 

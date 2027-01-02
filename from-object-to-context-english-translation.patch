@@ -1,0 +1,579 @@
+diff --git a/.github/workflows/deploy.yml b/.github/workflows/deploy.yml
+index d39b7a1..919b96b 100644
+--- a/.github/workflows/deploy.yml
++++ b/.github/workflows/deploy.yml
+@@ -2,7 +2,7 @@ name: Deploy mdBook to Pages
+ 
+ on:
+   push:
+-    branches: ["main"]
++    branches: [main]
+   workflow_dispatch:
+ 
+ permissions:
+@@ -11,7 +11,7 @@ permissions:
+   id-token: write
+ 
+ concurrency:
+-  group: "pages"
++  group: pages
+   cancel-in-progress: false
+ 
+ jobs:
+@@ -23,9 +23,33 @@ jobs:
+       - name: Install mdBook
+         run: cargo install mdbook --locked
+ 
+-      - name: Build book
++      - name: Build Russian edition
+         run: mdbook build
+ 
++      - name: Build English edition or placeholder
++        shell: bash
++        run: |
++          if [[ -f src-en/SUMMARY.md ]]; then
++            mkdir -p src-en/theme
++            cp -a src/theme/. src-en/theme/
++            MDBOOK_BOOK__SRC=src-en \
++            MDBOOK_BOOK__TITLE="From Object to Context" \
++            MDBOOK_BOOK__LANGUAGE=en \
++            MDBOOK_BOOK__DESCRIPTION="An engineering book about access-control architecture" \
++            MDBOOK_BUILD__BUILD_DIR=book-en \
++            MDBOOK_OUTPUT__HTML__EDIT_URL_TEMPLATE="https://github.com/Taryon-ru/from-object-to-context/edit/main/src-en/{path}" \
++              mdbook build
++            mkdir -p book/en
++            cp -a book-en/. book/en/
++          else
++            mkdir -p book/en
++            cat > book/en/index.html <<'HTML'
++          <!doctype html>
++          <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From Object to Context</title></head>
++          <body><main><h1>From Object to Context</h1><p>The English edition is being prepared. Please check back later.</p><p><a href="../">Читать русское издание</a></p></main></body></html>
++          HTML
++          fi
++
+       - uses: actions/configure-pages@v5
+ 
+       - uses: actions/upload-pages-artifact@v3
+diff --git a/.github/workflows/translate.yml b/.github/workflows/translate.yml
+new file mode 100644
+index 0000000..02312be
+--- /dev/null
++++ b/.github/workflows/translate.yml
+@@ -0,0 +1,62 @@
++name: Translate English edition
++
++on:
++  push:
++    branches: [main]
++    paths:
++      - "src/**/*.md"
++      - "translation/**"
++      - ".github/workflows/translate.yml"
++  workflow_dispatch:
++
++permissions:
++  contents: write
++  pull-requests: write
++
++concurrency:
++  group: english-translation
++  cancel-in-progress: false
++
++jobs:
++  translate:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++
++      - uses: actions/setup-python@v5
++        with:
++          python-version: "3.12"
++
++      - name: Restore translation progress
++        uses: actions/cache@v4
++        with:
++          path: |
++            src-en
++            translation/state.json
++          key: translation-${{ runner.os }}-${{ github.run_id }}
++          restore-keys: |
++            translation-${{ runner.os }}-
++
++      - name: Run translator tests
++        run: python -m unittest discover -s translation/tests -v
++
++      - name: Translate changed and missing files
++        env:
++          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
++          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
++        run: python translation/translate.py
++
++      - name: Create or update translation pull request
++        uses: peter-evans/create-pull-request@v7
++        with:
++          branch: automation/english-translation
++          delete-branch: true
++          title: "docs: update English translation"
++          commit-message: "docs: update English translation"
++          body: |
++            Automated RU → EN translation generated from the current Russian source.
++
++            Please review terminology, meaning, and Markdown rendering before merging.
++          add-paths: |
++            src-en/**
++            translation/state.json
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..48e4e7b
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,6 @@
++/book/
++/book-en/
++/src-en/
++/translation/state.json
++__pycache__/
++*.py[cod]
+diff --git a/README.md b/README.md
+index 47bc321..80953cb 100644
+--- a/README.md
++++ b/README.md
+@@ -2,7 +2,7 @@
+ 
+ ### Как право доступа становится отношением, а не свойством роли
+ 
+-[📖 Читать книгу онлайн (черновик, редактируется по мере разработки)](https://taryon-ru.github.io/from-object-to-context/)
++[📖 Читать книгу онлайн (черновик, редактируется по мере разработки)](https://taryon-ru.github.io/from-object-to-context/) · [English edition](https://taryon-ru.github.io/from-object-to-context/en/)
+ 
+ Вторая книга серии — [«От объекта к системе»](https://github.com/Taryon-ru/from-object-to-system).
+ 
+diff --git a/book.toml b/book.toml
+index f0a9630..0bf8d63 100644
+--- a/book.toml
++++ b/book.toml
+@@ -11,7 +11,7 @@ edit-url-template = "https://github.com/Taryon-ru/from-object-to-context/edit/ma
+ no-section-label = true
+ sidebar-header-nav = false
+ additional-css = ["src/theme/custom.css"]
+-additional-js = ["src/theme/analytics.js"]
++additional-js = ["src/theme/analytics.js", "src/theme/language-switch.js"]
+ 
+ [build]
+ build-dir = "book"
+diff --git a/src/theme/analytics.js b/src/theme/analytics.js
+index f66a8f5..3757bc7 100644
+--- a/src/theme/analytics.js
++++ b/src/theme/analytics.js
+@@ -2,6 +2,10 @@
+ (() => {
+   const SCRIPT_ID = "busuanzi-script";
+   const FOOTER_CLASS = "book-statistics";
++  const isEnglish = document.documentElement.lang?.toLowerCase().startsWith("en");
++  const labels = isEnglish
++    ? { views: "views", visitors: "visitors", chapter: "this chapter:" }
++    : { views: "просмотров", visitors: "посетителей", chapter: "эта глава:" };
+ 
+   if (document.getElementById(SCRIPT_ID)) {
+     return;
+@@ -29,7 +33,7 @@
+       <span id="busuanzi_container_site_pv" hidden>
+         <span aria-hidden="true">👁</span>
+         <span id="busuanzi_value_site_pv"></span>
+-        просмотров
++        ${labels.views}
+       </span>
+ 
+       <span class="book-statistics-separator" aria-hidden="true">
+@@ -39,7 +43,7 @@
+       <span id="busuanzi_container_site_uv" hidden>
+         <span aria-hidden="true">👤</span>
+         <span id="busuanzi_value_site_uv"></span>
+-        посетителей
++        ${labels.visitors}
+       </span>
+ 
+       <span class="book-statistics-separator" aria-hidden="true">
+@@ -48,7 +52,7 @@
+ 
+       <span id="busuanzi_container_page_pv" hidden>
+         <span aria-hidden="true">📖</span>
+-        эта глава:
++        ${labels.chapter}
+         <span id="busuanzi_value_page_pv"></span>
+       </span>
+     `;
+diff --git a/src/theme/custom.css b/src/theme/custom.css
+index 2355519..cda665d 100644
+--- a/src/theme/custom.css
++++ b/src/theme/custom.css
+@@ -595,3 +595,21 @@ body.night .content code {
+     gap: 0.3rem;
+   }
+ }
++
++/* Language switch */
++.language-switch {
++  display: inline-flex;
++  align-items: center;
++  margin-inline-start: 0.75rem;
++  padding: 0.25rem 0.55rem;
++  border: 1px solid var(--table-border-color);
++  border-radius: 0.35rem;
++  color: var(--fg);
++  font-size: 0.8rem;
++  text-decoration: none;
++  white-space: nowrap;
++}
++
++.language-switch:hover {
++  text-decoration: underline;
++}
+diff --git a/src/theme/language-switch.js b/src/theme/language-switch.js
+new file mode 100644
+index 0000000..bc3525b
+--- /dev/null
++++ b/src/theme/language-switch.js
+@@ -0,0 +1,23 @@
++(() => {
++  "use strict";
++
++  const BASE_PATH = "/from-object-to-context/";
++  const ENGLISH_PATH = `${BASE_PATH}en/`;
++  const currentPath = window.location.pathname;
++  const isEnglish = currentPath.startsWith(ENGLISH_PATH);
++  const targetUrl = isEnglish
++    ? `${BASE_PATH}${currentPath.slice(ENGLISH_PATH.length)}`
++    : `${ENGLISH_PATH}${currentPath.slice(BASE_PATH.length)}`;
++
++  const link = document.createElement("a");
++  link.className = "language-switch";
++  link.href = targetUrl;
++  link.lang = isEnglish ? "ru" : "en";
++  link.textContent = isEnglish ? "Русский" : "English";
++  link.setAttribute("aria-label", isEnglish ? "Читать на русском" : "Read in English");
++
++  const header = document.querySelector(".menu-bar");
++  if (header && !header.querySelector(".language-switch")) {
++    header.appendChild(link);
++  }
++})();
+diff --git a/translation/README.md b/translation/README.md
+new file mode 100644
+index 0000000..ded7080
+--- /dev/null
++++ b/translation/README.md
+@@ -0,0 +1,26 @@
++# English edition automation
++
++The Russian edition in `src/` remains the source of truth. The workflow translates changed Markdown files into the matching paths under `src-en/` using the Gemini API, then opens or updates a pull request. Translations are never committed directly to `main` by the workflow.
++
++## Setup
++
++1. Create a Gemini API key in Google AI Studio.
++2. Add it to the GitHub repository as the Actions secret `GEMINI_API_KEY`.
++3. In repository Settings → Actions → General, allow GitHub Actions to create and approve pull requests.
++4. Run **Translate English edition** manually, or push a change to `src/**/*.md` / `translation/**`.
++
++The default model is `gemini-3.5-flash-lite`; override it with the repository Actions variable `GEMINI_MODEL`. Model availability and free-tier quotas depend on the Google project and can change. A quota-limited run can be rerun; completed files are cached and skipped when source, prompt, glossary, and model hashes match.
++
++## Safety and review
++
++The translator protects fenced and inline code, HTML tags, Markdown link destinations, and bare URLs with placeholders. It validates placeholders and structural signatures before writing each file. The workflow creates a pull request for human review. It does not deploy an unreviewed translation.
++
++Google's free tier is not a guaranteed service level. Review the current terms and data-use settings before sending unpublished or confidential material to a third-party API. No paid fallback is configured.
++
++## Local run
++
++```bash
++python3 translation/translate.py
++```
++
++Set `GEMINI_API_KEY` in the environment first. Optional variables: `GEMINI_MODEL` and `TRANSLATION_MIN_INTERVAL` (seconds, default `12`).
+diff --git a/translation/glossary.yml b/translation/glossary.yml
+new file mode 100644
+index 0000000..1f47ace
+--- /dev/null
++++ b/translation/glossary.yml
+@@ -0,0 +1,14 @@
++# Термины, которые должны переводиться единообразно.
++terms:
++  субъект: subject
++  объект: object
++  контекст: context
++  отношение: relationship
++  разрешение: permission
++  эффективное разрешение: effective permission
++  проекция: projection
++  область действия: scope
++  контроль доступа: access control
++  политика безопасности: security policy
++  Row-Level Security: Row-Level Security
++  Limpopo Guardian Engine: Limpopo Guardian Engine
+diff --git a/translation/prompts/translate.md b/translation/prompts/translate.md
+new file mode 100644
+index 0000000..3ea6abb
+--- /dev/null
++++ b/translation/prompts/translate.md
+@@ -0,0 +1,7 @@
++You are a professional technical translator translating a Russian software-architecture book into clear, precise English.
++
++Translate the supplied Markdown document into idiomatic technical English. Preserve the author's meaning, argument, distinctions, examples, and level of certainty. Do not summarize, omit, expand, editorialize, or add facts. Keep a calm engineering-book tone with concise paragraphs.
++
++The input contains opaque placeholders such as ZXQPROTECTED000001QXZ. Copy every placeholder exactly once, unchanged, and keep it in the corresponding position. They represent code, links, HTML, URLs, or other content that must not be translated.
++
++Return only the translated Markdown. Do not add a preface, explanation, or code fence around the document.
+diff --git a/translation/tests/test_translate.py b/translation/tests/test_translate.py
+new file mode 100644
+index 0000000..d6aadb1
+--- /dev/null
++++ b/translation/tests/test_translate.py
+@@ -0,0 +1,33 @@
++import importlib.util
++import unittest
++from pathlib import Path
++
++MODULE_PATH = Path(__file__).parents[1] / "translate.py"
++spec = importlib.util.spec_from_file_location("translator", MODULE_PATH)
++translator = importlib.util.module_from_spec(spec)
++assert spec.loader
++spec.loader.exec_module(translator)
++
++
++class MarkdownProtectionTests(unittest.TestCase):
++    def test_round_trip_preserves_code_links_html_and_urls(self):
++        source = "# Заголовок\n\nТекст `inline` [ссылка](https://example.com/a) <span>тег</span>.\n\n```ts\nconst x = 1;\n```\n"
++        protected, tokens = translator.protect_markdown(source)
++        self.assertEqual(translator.restore_markdown(protected, tokens), source)
++
++    def test_missing_token_is_rejected(self):
++        protected, tokens = translator.protect_markdown("`code`\n")
++        with self.assertRaises(ValueError):
++            translator.restore_markdown(protected.replace("ZXQPROTECTED000001QXZ", ""), tokens)
++
++    def test_duplicate_token_is_rejected(self):
++        protected, tokens = translator.protect_markdown("`code`\n")
++        with self.assertRaises(ValueError):
++            translator.restore_markdown(protected + " ZXQPROTECTED000001QXZ", tokens)
++
++    def test_structure_detects_heading_and_table_changes(self):
++        self.assertNotEqual(translator.structural_signature("# Title\n| A | B |\n"), translator.structural_signature("## Title\n| A | B | C |\n"))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/translation/translate.py b/translation/translate.py
+new file mode 100644
+index 0000000..005d3ec
+--- /dev/null
++++ b/translation/translate.py
+@@ -0,0 +1,209 @@
++#!/usr/bin/env python3
++"""Incremental RU→EN Markdown translation using the Gemini REST API."""
++from __future__ import annotations
++
++import argparse
++import hashlib
++import json
++import os
++import random
++import re
++import sys
++import time
++import urllib.error
++import urllib.request
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++SOURCE = ROOT / "src"
++TARGET = ROOT / "src-en"
++STATE_FILE = ROOT / "translation" / "state.json"
++PROMPT_FILE = ROOT / "translation" / "prompts" / "translate.md"
++GLOSSARY_FILE = ROOT / "translation" / "glossary.yml"
++TOKEN_RE = re.compile(r"ZXQPROTECTED\d{6}QXZ")
++FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,}).*$")
++INLINE_RE = re.compile(r"(`+)(.+?)\1")
++HTML_RE = re.compile(r"</?[A-Za-z][^>]*>|<!--.*?-->", re.DOTALL)
++LINK_DEST_RE = re.compile(r"(!?\[[^\]]*\]\()([^\s)]*(?:\([^)]*\)[^\s)]*)?)(\))")
++BARE_URL_RE = re.compile(r"https?://[^\s<>\])}]+")
++
++
++def digest(value: str) -> str:
++    return hashlib.sha256(value.encode("utf-8")).hexdigest()
++
++
++def protect_markdown(text: str) -> tuple[str, list[str]]:
++    protected: list[str] = []
++
++    def stash(value: str) -> str:
++        token = f"ZXQPROTECTED{len(protected) + 1:06d}QXZ"
++        protected.append(value)
++        return token
++
++    lines = text.splitlines(keepends=True)
++    output: list[str] = []
++    fence: str | None = None
++    block: list[str] = []
++    for line in lines:
++        match = FENCE_RE.match(line)
++        if fence is None and match:
++            fence = match.group(1)
++            block = [line]
++        elif fence is not None:
++            block.append(line)
++            if match and match.group(1)[0] == fence[0] and len(match.group(1)) >= len(fence):
++                output.append(stash("".join(block)))
++                fence = None
++                block = []
++        else:
++            output.append(line)
++    if block:
++        output.append(stash("".join(block)))
++
++    value = "".join(output)
++    # Inline code first; then HTML, link destinations and bare URLs.
++    value = INLINE_RE.sub(lambda m: stash(m.group(0)), value)
++    value = HTML_RE.sub(lambda m: stash(m.group(0)), value)
++    value = LINK_DEST_RE.sub(lambda m: m.group(1) + stash(m.group(2)) + m.group(3), value)
++    value = BARE_URL_RE.sub(lambda m: stash(m.group(0)), value)
++    return value, protected
++
++
++def restore_markdown(text: str, protected: list[str]) -> str:
++    expected = {f"ZXQPROTECTED{i:06d}QXZ": value for i, value in enumerate(protected, 1)}
++    found = TOKEN_RE.findall(text)
++    if len(found) != len(expected) or set(found) != set(expected) or any(found.count(k) != 1 for k in expected):
++        raise ValueError("Translation changed, removed, duplicated, or introduced protected placeholders")
++    for token, value in expected.items():
++        text = text.replace(token, value)
++    if TOKEN_RE.search(text):
++        raise ValueError("Unrestored protected placeholder remains")
++    return text
++
++
++def structural_signature(text: str) -> tuple:
++    fences = []
++    inline = []
++    html = []
++    links = []
++    headings = []
++    table_rows = []
++    in_fence = False
++    fence_char = ""
++    for line in text.splitlines():
++        match = FENCE_RE.match(line)
++        if not in_fence and match:
++            in_fence, fence_char = True, match.group(1)[0]
++            fences.append((fence_char, len(match.group(1))))
++            continue
++        if in_fence:
++            if match and match.group(1)[0] == fence_char:
++                in_fence = False
++            continue
++        headings.extend([len(m.group(1)) for m in re.finditer(r"^(#{1,6})\s", line)])
++        table_rows.append(line.count("|") if "|" in line else None)
++    inline = tuple(INLINE_RE.findall(text))
++    html = tuple(HTML_RE.findall(text))
++    links = tuple(m.group(2) for m in LINK_DEST_RE.finditer(text))
++    return tuple(fences), inline, html, links, tuple(headings), tuple(table_rows)
++
++
++def request_translation(text: str, prompt: str, glossary: str, model: str, api_key: str) -> str:
++    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
++    body = {
++        "system_instruction": {"parts": [{"text": prompt + "\n\nGlossary:\n" + glossary}]},
++        "contents": [{"role": "user", "parts": [{"text": text}]}],
++        "generationConfig": {"temperature": 0.15, "maxOutputTokens": 16384},
++    }
++    payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
++    request = urllib.request.Request(endpoint, data=payload, headers={
++        "Content-Type": "application/json", "x-goog-api-key": api_key,
++    }, method="POST")
++    for attempt in range(5):
++        try:
++            with urllib.request.urlopen(request, timeout=180) as response:
++                data = json.loads(response.read().decode("utf-8"))
++            parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
++            result = "".join(part.get("text", "") for part in parts)
++            if not result.strip():
++                raise RuntimeError("Gemini returned an empty translation")
++            return result.strip() + "\n"
++        except urllib.error.HTTPError as error:
++            if error.code not in (408, 429, 500, 502, 503, 504) or attempt == 4:
++                detail = error.read().decode("utf-8", errors="replace")[:2000]
++                raise RuntimeError(f"Gemini API HTTP {error.code}: {detail}") from error
++        except (urllib.error.URLError, TimeoutError):
++            if attempt == 4:
++                raise
++        time.sleep(min(60, 2 ** attempt * 2) + random.random())
++    raise RuntimeError("Translation retries exhausted")
++
++
++def main() -> int:
++    parser = argparse.ArgumentParser()
++    parser.add_argument("--source", type=Path, default=SOURCE)
++    parser.add_argument("--target", type=Path, default=TARGET)
++    args = parser.parse_args()
++    api_key = os.environ.get("GEMINI_API_KEY")
++    if not api_key:
++        parser.error("GEMINI_API_KEY is required")
++    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
++    prompt, glossary = PROMPT_FILE.read_text(encoding="utf-8"), GLOSSARY_FILE.read_text(encoding="utf-8")
++    prompt_hash, glossary_hash = digest(prompt), digest(glossary)
++    try:
++        state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
++    except FileNotFoundError:
++        state = {}
++    files = sorted(args.source.rglob("*.md"))
++    current: set[str] = set()
++    min_interval = float(os.environ.get("TRANSLATION_MIN_INTERVAL", "12"))
++    last_request = 0.0
++    for source in files:
++        relative = source.relative_to(args.source).as_posix()
++        current.add(relative)
++        destination = args.target / relative
++        source_text = source.read_text(encoding="utf-8")
++        source_hash = digest(source_text)
++        entry = state.get(relative, {})
++        if destination.exists() and entry == {
++            "source": source_hash, "prompt": prompt_hash, "glossary": glossary_hash, "model": model,
++        }:
++            print(f"SKIP {relative}")
++            continue
++        protected_text, protected = protect_markdown(source_text)
++        delay = min_interval - (time.monotonic() - last_request)
++        if delay > 0:
++            time.sleep(delay)
++        translated = request_translation(protected_text, prompt, glossary, model, api_key)
++        last_request = time.monotonic()
++        restored = restore_markdown(translated, protected)
++        if structural_signature(source_text) != structural_signature(restored):
++            raise RuntimeError(f"Markdown structure validation failed: {relative}")
++        destination.parent.mkdir(parents=True, exist_ok=True)
++        temporary = destination.with_suffix(destination.suffix + ".tmp")
++        temporary.write_text(restored, encoding="utf-8")
++        temporary.replace(destination)
++        state[relative] = {"source": source_hash, "prompt": prompt_hash, "glossary": glossary_hash, "model": model}
++        STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
++        STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
++        print(f"TRANSLATED {relative}")
++    for stale in set(state) - current:
++        state.pop(stale, None)
++        (args.target / stale).unlink(missing_ok=True)
++    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
++    summary = args.target / "SUMMARY.md"
++    if not summary.exists():
++        raise RuntimeError("English SUMMARY.md was not generated")
++    for match in re.finditer(r"\]\(([^)#]+\.md)(?:#[^)]*)?\)", summary.read_text(encoding="utf-8")):
++        target = (args.target / match.group(1)).resolve()
++        if not target.is_relative_to(args.target.resolve()) or not target.is_file():
++            raise RuntimeError(f"Broken English SUMMARY link: {match.group(1)}")
++    return 0
++
++
++if __name__ == "__main__":
++    try:
++        raise SystemExit(main())
++    except Exception as error:
++        print(f"ERROR: {error}", file=sys.stderr)
++        raise SystemExit(1)

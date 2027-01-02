@@ -1,0 +1,14 @@
+# Термины, которые должны переводиться единообразно.
+terms:
+  субъект: subject
+  объект: object
+  контекст: context
+  отношение: relationship
+  разрешение: permission
+  эффективное разрешение: effective permission
+  проекция: projection
+  область действия: scope
+  контроль доступа: access control
+  политика безопасности: security policy
+  Row-Level Security: Row-Level Security
+  Limpopo Guardian Engine: Limpopo Guardian Engine

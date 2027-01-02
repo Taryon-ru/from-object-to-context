@@ -2,7 +2,7 @@
 
 ### Как право доступа становится отношением, а не свойством роли
 
-[📖 Читать книгу онлайн (черновик, редактируется по мере разработки)](https://taryon-ru.github.io/from-object-to-context/)
+[📖 Читать книгу онлайн (черновик, редактируется по мере разработки)](https://taryon-ru.github.io/from-object-to-context/) · [English edition](https://taryon-ru.github.io/from-object-to-context/en/)
 
 Вторая книга серии — [«От объекта к системе»](https://github.com/Taryon-ru/from-object-to-system).
 
