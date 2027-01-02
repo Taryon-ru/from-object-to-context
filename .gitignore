@@ -1,0 +1,6 @@
+/book/
+/book-en/
+/src-en/
+/translation/state.json
+__pycache__/
+*.py[cod]

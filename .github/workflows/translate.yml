@@ -1,0 +1,62 @@
+name: Translate English edition
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**/*.md"
+      - "translation/**"
+      - ".github/workflows/translate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: english-translation
+  cancel-in-progress: false
+
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore translation progress
+        uses: actions/cache@v4
+        with:
+          path: |
+            src-en
+            translation/state.json
+          key: translation-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            translation-${{ runner.os }}-
+
+      - name: Run translator tests
+        run: python -m unittest discover -s translation/tests -v
+
+      - name: Translate changed and missing files
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python translation/translate.py
+
+      - name: Create or update translation pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: automation/english-translation
+          delete-branch: true
+          title: "docs: update English translation"
+          commit-message: "docs: update English translation"
+          body: |
+            Automated RU → EN translation generated from the current Russian source.
+
+            Please review terminology, meaning, and Markdown rendering before merging.
+          add-paths: |
+            src-en/**
+            translation/state.json

@@ -595,3 +595,21 @@ body.night .content code {
     gap: 0.3rem;
   }
 }
+
+/* Language switch */
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 0.75rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--table-border-color);
+  border-radius: 0.35rem;
+  color: var(--fg);
+  font-size: 0.8rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.language-switch:hover {
+  text-decoration: underline;
+}

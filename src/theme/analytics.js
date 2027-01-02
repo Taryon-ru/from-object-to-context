@@ -2,6 +2,10 @@
 (() => {
   const SCRIPT_ID = "busuanzi-script";
   const FOOTER_CLASS = "book-statistics";
+  const isEnglish = document.documentElement.lang?.toLowerCase().startsWith("en");
+  const labels = isEnglish
+    ? { views: "views", visitors: "visitors", chapter: "this chapter:" }
+    : { views: "просмотров", visitors: "посетителей", chapter: "эта глава:" };
 
   if (document.getElementById(SCRIPT_ID)) {
     return;
@@ -29,7 +33,7 @@
       <span id="busuanzi_container_site_pv" hidden>
         <span aria-hidden="true">👁</span>
         <span id="busuanzi_value_site_pv"></span>
-        просмотров
+        ${labels.views}
       </span>
 
       <span class="book-statistics-separator" aria-hidden="true">
@@ -39,7 +43,7 @@
       <span id="busuanzi_container_site_uv" hidden>
         <span aria-hidden="true">👤</span>
         <span id="busuanzi_value_site_uv"></span>
-        посетителей
+        ${labels.visitors}
       </span>
 
       <span class="book-statistics-separator" aria-hidden="true">
@@ -48,7 +52,7 @@
 
       <span id="busuanzi_container_page_pv" hidden>
         <span aria-hidden="true">📖</span>
-        эта глава:
+        ${labels.chapter}
         <span id="busuanzi_value_page_pv"></span>
       </span>
     `;
