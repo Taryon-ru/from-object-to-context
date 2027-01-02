@@ -3,6 +3,7 @@
 ### Как право доступа становится отношением, а не свойством роли
 
 [📖 Читать книгу онлайн (черновик, редактируется по мере разработки)](https://taryon-ru.github.io/from-object-to-context/) 
+
 [English edition](https://taryon-ru.github.io/from-object-to-context/en/)
 The English edition is automatically translated from Russian text using AI. The Russian edition remains the authoritative source.
 
