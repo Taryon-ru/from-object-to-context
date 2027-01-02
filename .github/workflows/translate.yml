@@ -44,7 +44,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-        run: python translation/translate.py
+        run: -u python translation/translate.py
 
       - name: Create or update translation pull request
         uses: peter-evans/create-pull-request@v7
