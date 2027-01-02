@@ -46,6 +46,31 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
         run: python -u translation/translate.py
 
+      - name: Verify generated translation
+        shell: bash
+        run: |
+          echo "=== Translation files ==="
+          if [ -d src-en ]; then
+            find src-en -type f -name '*.md' | sort
+            echo "Markdown files: $(find src-en -type f -name '*.md' | wc -l)"
+          else
+            echo "ERROR: src-en does not exist"
+          fi
+
+          echo "=== Translation state ==="
+          if [ -f translation/state.json ]; then
+            cat translation/state.json
+          else
+            echo "ERROR: state.json does not exist"
+          fi
+
+          echo "=== Git status ==="
+          git status --short --untracked-files=all
+
+          echo "=== Ignore rules ==="
+          git check-ignore -v src-en/SUMMARY.md || true
+
+      
       - name: Create or update translation pull request
         uses: peter-evans/create-pull-request@v7
         with:
