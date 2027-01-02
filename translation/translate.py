@@ -733,26 +733,26 @@ def main() -> int:
         translated_signature = structural_signature(restored)
 
         if source_signature != translated_signature:
-        labels = (
-            "fenced code blocks",
-            "inline code",
-            "HTML elements",
-            "link destinations",
-            "heading levels",
-            "table rows",
-        )
+            labels = (
+                "fenced code blocks",
+                "inline code",
+                "HTML elements",
+                "link destinations",
+                "heading levels",
+                "table rows",
+            )
 
-        differences = [
-            label
-            for label, source_part, translated_part
-            in zip(labels, source_signature, translated_signature)
-            if source_part != translated_part
-        ]
+            differences = [
+                label
+                for label, source_part, translated_part
+                in zip(labels, source_signature, translated_signature)
+                if source_part != translated_part
+            ]
 
-        raise RuntimeError(
-            f"Markdown structure validation failed: {relative}. "
-            f"Differences: {', '.join(differences)}"
-        )
+            raise RuntimeError(
+                f"Markdown structure validation failed: {relative}. "
+                f"Differences: {', '.join(differences)}"
+            )
 
         destination.parent.mkdir(
             parents=True,
