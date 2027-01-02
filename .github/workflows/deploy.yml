@@ -29,24 +29,51 @@ jobs:
       - name: Build English edition or placeholder
         shell: bash
         run: |
+          set -euo pipefail
+
           if [[ -f src-en/SUMMARY.md ]]; then
+            echo "Building English edition..."
+
             mkdir -p src-en/theme
             cp -a src/theme/. src-en/theme/
+
             MDBOOK_BOOK__SRC=src-en \
             MDBOOK_BOOK__TITLE="From Object to Context" \
             MDBOOK_BOOK__LANGUAGE=en \
             MDBOOK_BOOK__DESCRIPTION="An engineering book about access-control architecture" \
-            MDBOOK_BUILD__BUILD_DIR=book-en \
+            MDBOOK_OUTPUT__HTML__SITE_URL="/en/" \
             MDBOOK_OUTPUT__HTML__EDIT_URL_TEMPLATE="https://github.com/Taryon-ru/from-object-to-context/edit/main/src-en/{path}" \
-              mdbook build
+              mdbook build -d book-en
+
+            test -f book-en/index.html
+
             mkdir -p book/en
             cp -a book-en/. book/en/
+
+            test -f book/en/index.html
+
+            echo "English edition successfully built."
           else
+            echo "English sources not found. Creating placeholder."
+
             mkdir -p book/en
+
             cat > book/en/index.html <<'HTML'
           <!doctype html>
-          <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From Object to Context</title></head>
-          <body><main><h1>From Object to Context</h1><p>The English edition is being prepared. Please check back later.</p><p><a href="../">Читать русское издание</a></p></main></body></html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>From Object to Context</title>
+          </head>
+          <body>
+            <main>
+              <h1>From Object to Context</h1>
+              <p>The English edition is being prepared. Please check back later.</p>
+              <p><a href="../">Read the Russian edition</a></p>
+            </main>
+          </body>
+          </html>
           HTML
           fi
 
